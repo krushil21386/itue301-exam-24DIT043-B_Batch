@@ -16,7 +16,12 @@ app.use(requestLogger);
 
 // Health endpoint
 app.get('/api/v1/health', (req, res) => {
-  res.json({ status: 'ok', service: 'MediSlot API', timestamp: new Date().toISOString() });
+  res.json({
+    success: true,
+    status: 'ok',
+    service: 'MediSlot API',
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // API v1 routes
@@ -24,17 +29,37 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/doctors', doctorRoutes);
 app.use('/api/v1/appointments', appointmentRoutes);
 
-// Global error handler
+// 404 handler for unknown routes
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `Route ${req.method} ${req.originalUrl} not found.`,
+  });
+});
+
+// Global error handler (no stack trace in response)
 app.use((err, req, res, next) => {
   if (err.name === 'ValidationError') {
     const errors = Object.values(err.errors).map((e) => e.message);
-    return res.status(400).json({ message: errors.join(', ') });
+    return res.status(400).json({
+      success: false,
+      message: errors.join(', '),
+    });
   }
   if (err.code === 11000) {
-    return res.status(409).json({ message: 'Duplicate entry detected (slot or identifier already exists).' });
+    return res.status(409).json({
+      success: false,
+      message: 'Duplicate entry detected (slot or identifier already exists).',
+    });
   }
-  console.error('Unhandled error:', err);
-  res.status(err.status || 500).json({ message: err.message || 'Internal Server Error' });
+  const statusCode = err.status || 500;
+  if (statusCode === 500) {
+    console.error('Unhandled error:', err.message);
+  }
+  res.status(statusCode).json({
+    success: false,
+    message: statusCode === 500 ? 'Internal server error.' : err.message,
+  });
 });
 
 const PORT = process.env.PORT || 5000;

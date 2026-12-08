@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Doctor = require('../models/Doctor');
 const authGuard = require('../middleware/authGuard');
 const authorize = require('../middleware/authorize');
@@ -7,7 +8,7 @@ const cache = require('../utils/cache');
 const router = express.Router();
 const DOCTORS_CACHE_KEY = 'doctors:all';
 
-// GET /api/v1/doctors (cached with node-cache)
+// GET /api/v1/doctors (Public, cached with node-cache)
 router.get('/', async (req, res, next) => {
   const start = process.hrtime.bigint();
   try {
@@ -16,6 +17,7 @@ router.get('/', async (req, res, next) => {
       const elapsedMs = Number(process.hrtime.bigint() - start) / 1e6;
       res.set('X-Cache', 'HIT');
       return res.json({
+        success: true,
         source: 'cache',
         responseTimeMs: Number(elapsedMs.toFixed(3)),
         doctors: cachedDoctors,
@@ -27,6 +29,7 @@ router.get('/', async (req, res, next) => {
     const elapsedMs = Number(process.hrtime.bigint() - start) / 1e6;
     res.set('X-Cache', 'MISS');
     res.json({
+      success: true,
       source: 'database',
       responseTimeMs: Number(elapsedMs.toFixed(3)),
       doctors,
@@ -48,26 +51,38 @@ router.post('/', authGuard, authorize('admin'), async (req, res, next) => {
       userId,
     });
     cache.del(DOCTORS_CACHE_KEY);
-    res.status(201).json({ doctor });
+    res.status(201).json({ success: true, doctor });
   } catch (err) {
     next(err);
   }
 });
 
-// PATCH /api/v1/doctors/:id/availability (Doctor or Admin)
-router.patch('/:id/availability', authGuard, authorize('doctor', 'admin'), async (req, res, next) => {
+// PATCH /api/v1/doctors/:id (Doctor only: toggle isAvailable & invalidate cache)
+router.patch('/:id', authGuard, authorize('doctor'), async (req, res, next) => {
   try {
-    const { isAvailable } = req.body;
-    const doctor = await Doctor.findByIdAndUpdate(
-      req.params.id,
-      { isAvailable: Boolean(isAvailable) },
-      { new: true, runValidators: true }
-    );
-    if (!doctor) {
-      return res.status(404).json({ message: 'Doctor not found.' });
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid doctor ID.',
+      });
     }
+
+    const doctor = await Doctor.findById(req.params.id);
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: 'Doctor not found.',
+      });
+    }
+
+    doctor.isAvailable =
+      req.body && req.body.isAvailable !== undefined
+        ? Boolean(req.body.isAvailable)
+        : !doctor.isAvailable;
+
+    await doctor.save();
     cache.del(DOCTORS_CACHE_KEY);
-    res.json({ doctor });
+    res.json({ success: true, doctor });
   } catch (err) {
     next(err);
   }
