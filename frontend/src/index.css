@@ -746,3 +746,42 @@ h3,
   color: var(--ink-muted);
   font-size: 0.85rem;
 }
+
+/* Client-side Filters Bar */
+.filters-bar {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 1rem 1.25rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.filter-group label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-charcoal);
+}
+
+.filter-group select {
+  padding: 0.48rem 0.85rem;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  background: var(--bg-smoke);
+  color: var(--ink-black);
+}
+
+.filter-group select:focus {
+  outline: none;
+  border-color: var(--ink-black);
+}
