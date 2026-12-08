@@ -44,12 +44,22 @@ app.use((err, req, res, next) => {
     return res.status(400).json({
       success: false,
       message: errors.join(', '),
+      errors,
+    });
+  }
+  if (err.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      message: `Invalid ${err.path || 'identifier'}: ${err.value}`,
     });
   }
   if (err.code === 11000) {
+    const fields = Object.keys(err.keyPattern || {});
     return res.status(409).json({
       success: false,
-      message: 'Duplicate entry detected (slot or identifier already exists).',
+      message: fields.length
+        ? `Duplicate value for ${fields.join(', ')}.`
+        : 'Duplicate entry detected (slot or identifier already exists).',
     });
   }
   const statusCode = err.status || 500;

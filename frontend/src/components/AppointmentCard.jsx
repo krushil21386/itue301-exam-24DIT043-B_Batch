@@ -8,8 +8,9 @@ const STATUS_COLOR_MAP = {
 
 function formatDateDDMMYYYY(dateStr) {
   if (!dateStr) return '';
-  // Expects YYYY-MM-DD
-  const parts = dateStr.split('-');
+  // Supports both YYYY-MM-DD and ISO strings like 2026-12-09T00:00:00.000Z
+  const datePart = String(dateStr).split('T')[0];
+  const parts = datePart.split('-');
   if (parts.length !== 3) return dateStr;
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }

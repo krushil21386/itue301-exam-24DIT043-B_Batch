@@ -115,7 +115,7 @@ export default function DoctorPanel() {
                       <strong>{appt.appointmentNo}</strong>
                     </td>
                     <td>{appt.patientId?.name || 'Patient'}</td>
-                    <td>{appt.date}</td>
+                    <td>{appt.date ? String(appt.date).split('T')[0] : ''}</td>
                     <td>{appt.timeSlot}</td>
                     <td>{appt.visitType}</td>
                     <td>₹{appt.fee}</td>

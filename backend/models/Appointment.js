@@ -30,9 +30,8 @@ const appointmentSchema = new mongoose.Schema(
       required: [true, 'Doctor ID is required'],
     },
     date: {
-      type: String,
+      type: Date,
       required: [true, 'Appointment date is required'],
-      match: [/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'],
     },
     timeSlot: {
       type: String,
@@ -44,17 +43,16 @@ const appointmentSchema = new mongoose.Schema(
     },
     visitType: {
       type: String,
-      required: [true, 'Visit type is required'],
       enum: {
         values: ['in-person', 'video'],
         message: 'Visit type must be in-person or video',
       },
+      default: 'in-person',
     },
     fee: {
       type: Number,
       required: [true, 'Fee is required'],
-      min: [80, 'Fee must be at least ₹80'],
-      max: [10000, 'Fee cannot exceed ₹10,000'],
+      min: [0, 'Fee cannot be negative'],
     },
     status: {
       type: String,
@@ -71,7 +69,7 @@ const appointmentSchema = new mongoose.Schema(
   }
 );
 
-// Prevent double-booking for the same doctor, date, and timeSlot when not cancelled
+// Compound index to prevent double-booking non-cancelled appointments
 appointmentSchema.index(
   { doctorId: 1, date: 1, timeSlot: 1 },
   {
@@ -79,6 +77,9 @@ appointmentSchema.index(
     partialFilterExpression: { status: { $ne: 'cancelled' } },
   }
 );
+
+// Compound index for fast patient appointment history (newest first)
+appointmentSchema.index({ patientId: 1, date: -1 });
 
 module.exports = mongoose.model('Appointment', appointmentSchema);
 module.exports.ALLOWED_SLOTS = ALLOWED_SLOTS;
