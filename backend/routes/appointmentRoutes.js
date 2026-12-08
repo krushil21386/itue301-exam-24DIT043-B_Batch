@@ -5,6 +5,7 @@ const Doctor = require('../models/Doctor');
 const authGuard = require('../middleware/authGuard');
 const authorize = require('../middleware/authorize');
 const validateAppointment = require('../middleware/validateAppointment');
+const appointmentEvents = require('../events/appointmentEvents');
 const clinicEmitter = require('../events/clinicEvents');
 
 const router = express.Router();
@@ -85,13 +86,11 @@ router.post(
         .populate('patientId', 'name email phone');
 
       // Non-blocking background work via EventEmitter
-      clinicEmitter.emit('appointment.booked', {
+      appointmentEvents.emit('appointment-booked', {
         appointmentNo: appointment.appointmentNo,
-        patientId: req.user.id,
         doctorName: doctor.name,
         date,
         timeSlot,
-        fee,
       });
 
       res.status(201).json({ success: true, appointment: populated });

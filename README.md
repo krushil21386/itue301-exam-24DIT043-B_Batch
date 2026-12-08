@@ -57,3 +57,33 @@ Run `cd frontend && npm run build` to observe `dist/assets/DoctorPanel-*.js` emi
 This API reaches **Richardson Maturity Model Level 2 (Resources + HTTP Verbs + Status Codes)**.
 It exposes resource-oriented URIs (`/api/v1/doctors`, `/api/v1/appointments`), uses semantic HTTP methods (`GET`, `POST`, `PATCH`) with appropriate status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`), and does not embed HATEOAS hypermedia links (Level 3).
 
+---
+
+## Task 5: Caching, Event-Driven Processing & Scaling Analysis
+
+### (b) `GET /api/v1/doctors` Cache Response-Time Evidence (`node-cache`, 60s TTL)
+
+| Trial | `X-Cache: MISS` (MongoDB) | `X-Cache: HIT` (`node-cache`) |
+| --- | --- | --- |
+| 1 | `70.76 ms` | `1.82 ms` |
+| 2 | `5.29 ms` | `1.51 ms` |
+| 3 | `5.93 ms` | `2.58 ms` |
+| **Average** | **`27.33 ms`** | **`1.97 ms`** |
+
+In-memory `node-cache` hits average `1.97 ms` compared to `27.33 ms` on MongoDB misses (~13.9x faster), because cached responses skip database network I/O and query execution entirely.
+
+### (c) Non-Blocking EventEmitter Console Log Evidence
+
+```text
+[REMINDER] start [2026-12-08T09:45:23.675Z] Appt MS1796723123616626 | Dr. Kavita Joshi | 2026-12-25 11:30
+[POST] [/api/v1/appointments] [201] [82.04 ms]
+[REMINDER] done  [2026-12-08T09:45:25.683Z] SMS sent for Appt MS1796723123616626
+```
+
+`POST /api/v1/appointments` responds `201` in `82.04 ms` before `[REMINDER] done` completes 2 seconds later.
+
+### (d) Multi-Instance Scaling Analysis (3 Backend Instances Behind a Load Balancer)
+
+With 3 instances behind a load balancer, in-process `node-cache` causes stale reads across instances when one instance invalidates its local cache, so it should be replaced with a shared external cache like **Redis**. Similarly, an in-process `EventEmitter` cannot share events across instances and loses pending reminders on restart, so it should be replaced with a durable message queue/broker such as **BullMQ (Redis)** or **RabbitMQ**. For concurrent bookings of the same slot on different instances, the `findOne` clash check has a TOCTOU race condition and must be backed by MongoDB's **compound unique index** (`{ doctorId: 1, date: 1, timeSlot: 1 }`, mapping error `11000` to `409`) or an atomic transaction. Externalizing cache and background jobs keeps every API instance **stateless**, allowing the load balancer to route any request to any instance safely.
+
+

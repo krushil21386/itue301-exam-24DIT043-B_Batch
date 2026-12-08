@@ -8,6 +8,9 @@ const authRoutes = require('./routes/authRoutes');
 const doctorRoutes = require('./routes/doctorRoutes');
 const appointmentRoutes = require('./routes/appointmentRoutes');
 
+// Register EventEmitter listeners once at startup
+require('./listeners/reminderListener');
+
 const app = express();
 
 app.use(cors());
